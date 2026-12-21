@@ -4,27 +4,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>商业小镇 3D</title>
+<title>商业小镇 3D v0.4</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101827;color:#fff;font-family:Arial,"Microsoft YaHei",sans-serif;overflow:hidden}
-button,select{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:#2878e8;color:#fff;cursor:pointer}
+body{margin:0;background:#101827;color:white;font-family:Arial,"Microsoft YaHei",sans-serif;overflow:hidden}
+button,select{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:#2878e8;color:white;cursor:pointer}
 button:active{transform:scale(.98)}
 button.secondary{background:#34445e}
 #game{position:fixed;inset:0;display:none}
-#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none;z-index:2}
 .pill{background:#17243acc;padding:9px 12px;border-radius:10px;font-size:14px;pointer-events:auto}
-#actions{position:absolute;bottom:12px;left:10px;right:10px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+#actions{position:absolute;bottom:12px;left:10px;right:10px;display:flex;gap:7px;flex-wrap:wrap;justify-content:center;z-index:2}
 #actions button{padding:12px 13px}
-#menu,#settings{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#14243d,#253c5c);padding:20px}
+#menu,#settings{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#14243d,#253c5c);padding:20px;z-index:5}
 .panel{width:min(420px,100%);background:#17243a;border:1px solid #526783;border-radius:18px;padding:24px;text-align:center;box-shadow:0 18px 60px #0008}
 h1{margin:0 0 8px;font-size:30px}
 p{color:#c6d2e3;line-height:1.5}
 .menuButtons{display:grid;gap:10px;margin-top:20px}
-#settings{display:none;background:#08111ddd;z-index:5}
+#settings{display:none;background:#08111ddd}
 .settingRow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0;text-align:left}
 .settingRow select{max-width:170px;background:#34445e}
-#toast{position:absolute;left:50%;top:75px;transform:translateX(-50%);background:#17243aee;padding:10px 14px;border-radius:10px;display:none;z-index:4}
+#toast{position:absolute;left:50%;top:75px;transform:translateX(-50%);background:#17243aee;padding:10px 14px;border-radius:10px;display:none;z-index:4;white-space:nowrap}
 small{color:#aebed3}
 </style>
 <script type="importmap">
@@ -32,16 +32,17 @@ small{color:#aebed3}
 </script>
 </head>
 <body>
+
 <div id="menu">
  <div class="panel">
   <h1>🏙️ 商业小镇 3D</h1>
-  <p>从一家小店开始，赚取金币，建设属于你的商业小镇！</p>
+  <p>从一家小店开始，发展属于你的现代化城市！</p>
   <div class="menuButtons">
    <button id="playBtn">开始游戏</button>
    <button id="continueBtn" class="secondary">继续游戏</button>
    <button id="menuSettingsBtn" class="secondary">设置</button>
   </div>
-  <p><small>提示：单指拖动旋转视角，双指缩放镜头。</small></p>
+  <p><small>单指拖动旋转视角，双指缩放镜头。</small></p>
  </div>
 </div>
 
@@ -101,40 +102,34 @@ small{color:#aebed3}
    <button id="fullscreenBtn" class="secondary">全屏</button>
    <button id="closeSettingsBtn">返回游戏</button>
   </div>
-  <p><small>音效和音乐开关暂为设置界面选项，尚未加入实际音频。</small></p>
+  <p><small>音效和音乐目前尚未加入实际音频。</small></p>
  </div>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
 
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id);
 
-let scene, camera, renderer, townGroup;
-let money = 500;
-let income = 0;
-let buildings = [];
-let running = false;
+let scene,camera,renderer,townGroup;
+let money=500,income=0,buildings=[];
+let running=false;
 
-const prices = {
- shop:100,
- cafe:200,
- house:150,
- office:350
-};
-
-const incomes = {
- shop:3,
- cafe:6,
- house:4,
- office:12
-};
-
-const colors = {
+const prices={shop:100,cafe:200,house:150,office:350};
+const incomes={shop:3,cafe:6,house:4,office:12};
+const colors={
  shop:0x35a66f,
  cafe:0xd58b45,
  house:0x4c8bd8,
  office:0x9270d6
+};
+
+// 每种建筑拥有自己的区域
+const zones={
+ house:{x:[-16,-11,-6],z:[-16,-11,-6]},
+ shop:{x:[6,11,16],z:[-16,-11,-6]},
+ cafe:{x:[6,11,16],z:[6,11,16]},
+ office:{x:[-16,-11,-6],z:[6,11,16]}
 };
 
 function toast(message){
@@ -157,25 +152,17 @@ function init3D(){
  scene=new THREE.Scene();
  scene.background=new THREE.Color(0x9bc8e8);
 
- camera=new THREE.PerspectiveCamera(
-  48,innerWidth/innerHeight,.1,1000
- );
-
+ camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
  camera.position.set(12,18,22);
  camera.lookAt(0,0,0);
 
  renderer=new THREE.WebGLRenderer({antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  renderer.setSize(innerWidth,innerHeight);
-
  $('game').prepend(renderer.domElement);
-
  renderer.domElement.style.position='absolute';
  renderer.domElement.style.inset='0';
  renderer.domElement.style.zIndex='0';
-
- $('hud').style.zIndex='2';
- $('actions').style.zIndex='2';
 
  scene.add(new THREE.HemisphereLight(0xffffff,0x637080,2));
 
@@ -194,25 +181,73 @@ function init3D(){
  ground.position.y=-.12;
  townGroup.add(ground);
 
- const roadMat=new THREE.MeshLambertMaterial({color:0x4d5662});
+ // 四个区域的地面颜色
+ const districtData=[
+  [-11,-11,19,19,0x86b77a],
+  [11,-11,19,19,0x8bbd80],
+  [-11,11,19,19,0x80b574],
+  [11,11,19,19,0x89ba7d]
+ ];
 
- const road1=new THREE.Mesh(
-  new THREE.BoxGeometry(42,.08,4),roadMat
- );
+ districtData.forEach(([x,z,w,d,color])=>{
+  const patch=new THREE.Mesh(
+   new THREE.PlaneGeometry(w,d),
+   new THREE.MeshLambertMaterial({color})
+  );
+  patch.rotation.x=-Math.PI/2;
+  patch.position.set(x,-.105,z);
+  townGroup.add(patch);
+ });
+
+ // 中央道路
+ const roadMat=new THREE.MeshLambertMaterial({color:0x4d5662});
+ const road1=new THREE.Mesh(new THREE.BoxGeometry(42,.08,4),roadMat);
  road1.position.y=-.04;
  townGroup.add(road1);
 
- const road2=new THREE.Mesh(
-  new THREE.BoxGeometry(4,.08,42),roadMat
- );
+ const road2=new THREE.Mesh(new THREE.BoxGeometry(4,.08,42),roadMat);
  road2.position.y=-.035;
  townGroup.add(road2);
 
- const grid=new THREE.GridHelper(
-  40,20,0x668b64,0x668b64
- );
- grid.position.y=-.02;
- townGroup.add(grid);
+ // 道路中间的虚线
+ const lineMat=new THREE.MeshBasicMaterial({color:0xf5e6a6});
+ for(let i=-18;i<=18;i+=4){
+  const line=new THREE.Mesh(new THREE.BoxGeometry(1.5,.02,.12),lineMat);
+  line.position.set(i,.015,0);
+  townGroup.add(line);
+
+  const line2=new THREE.Mesh(new THREE.BoxGeometry(.12,.02,1.5),lineMat);
+  line2.position.set(0,.02,i);
+  townGroup.add(line2);
+ }
+
+ // 区域名称牌
+ function addLabel(text,x,z,color){
+  const canvas=document.createElement('canvas');
+  canvas.width=512;
+  canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#17243a';
+  ctx.fillRect(0,0,512,128);
+  ctx.fillStyle=color;
+  ctx.font='bold 54px Arial';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(text,256,64);
+
+  const texture=new THREE.CanvasTexture(canvas);
+  const sprite=new THREE.Sprite(
+   new THREE.SpriteMaterial({map:texture,transparent:true})
+  );
+  sprite.position.set(x,1,z);
+  sprite.scale.set(8,2,1);
+  townGroup.add(sprite);
+ }
+
+ addLabel('住宅区',-11, -19,'#9ccaff');
+ addLabel('商业区',11,-19,'#8df0b1');
+ addLabel('办公区',-11,19,'#d3b8ff');
+ addLabel('咖啡区',11,19,'#ffd09b');
 
  const animate=()=>{
   requestAnimationFrame(animate);
@@ -223,108 +258,75 @@ function init3D(){
  // 手机镜头控制
  let pointerMap=new Map();
  let lastPinch=0;
-
- let orbitAngle=Math.atan2(
-  camera.position.x,camera.position.z
- );
-
+ let orbitAngle=Math.atan2(camera.position.x,camera.position.z);
  let orbitHeight=camera.position.y;
- let orbitRadius=Math.hypot(
-  camera.position.x,camera.position.z
- );
-
- let cameraSensitivity=Number(
-  $('sensitivitySelect').value
- );
-
+ let orbitRadius=Math.hypot(camera.position.x,camera.position.z);
+ let cameraSensitivity=Number($('sensitivitySelect').value);
  const target=new THREE.Vector3(0,0,0);
 
  function updateCamera(){
   orbitRadius=Math.max(11,Math.min(38,orbitRadius));
   orbitHeight=Math.max(9,Math.min(27,orbitHeight));
-
   camera.position.set(
    Math.sin(orbitAngle)*orbitRadius,
    orbitHeight,
    Math.cos(orbitAngle)*orbitRadius
   );
-
   camera.lookAt(target);
  }
 
  function pinchDistance(){
   const pts=[...pointerMap.values()];
   if(pts.length<2)return 0;
-
-  return Math.hypot(
-   pts[0].x-pts[1].x,
-   pts[0].y-pts[1].y
-  );
+  return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
  }
 
  renderer.domElement.style.touchAction='none';
 
  renderer.domElement.addEventListener('pointerdown',e=>{
-  pointerMap.set(e.pointerId,{
-   x:e.clientX,
-   y:e.clientY
-  });
-
+  pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});
   renderer.domElement.setPointerCapture(e.pointerId);
-
-  if(pointerMap.size===2){
-   lastPinch=pinchDistance();
-  }
+  if(pointerMap.size===2)lastPinch=pinchDistance();
  });
 
  renderer.domElement.addEventListener('pointermove',e=>{
   if(!pointerMap.has(e.pointerId))return;
-
   const previous=pointerMap.get(e.pointerId);
 
-  pointerMap.set(e.pointerId,{
-   x:e.clientX,
-   y:e.clientY
-  });
+  pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
   if(pointerMap.size===1){
    const dx=e.clientX-previous.x;
    const dy=e.clientY-previous.y;
-
    orbitAngle-=dx*cameraSensitivity;
-   orbitHeight+=dy*0.025;
-
+   orbitHeight+=dy*.025;
    updateCamera();
-
   }else if(pointerMap.size===2){
    const next=pinchDistance();
-
    if(lastPinch>0&&next>0){
     orbitRadius*=lastPinch/next;
     updateCamera();
    }
-
    lastPinch=next;
   }
  });
 
  function releasePointer(e){
   pointerMap.delete(e.pointerId);
-
-  if(pointerMap.size<2){
-   lastPinch=0;
+  if(pointerMap.size<2)lastPinch=0;
+  // 防止从双指切换回单指时镜头突然跳动
+  if(pointerMap.size===1){
+   const remaining=[...pointerMap.entries()][0];
+   pointerMap.set(remaining[0],remaining[1]);
   }
  }
-
  renderer.domElement.addEventListener('pointerup',releasePointer);
  renderer.domElement.addEventListener('pointercancel',releasePointer);
 
  renderer.domElement.addEventListener('wheel',e=>{
   e.preventDefault();
-
-  orbitRadius*=e.deltaY>0?1.07:0.93;
+  orbitRadius*=e.deltaY>0?1.07:.93;
   updateCamera();
-
  },{passive:false});
 
  $('sensitivitySelect').addEventListener('change',e=>{
@@ -333,7 +335,6 @@ function init3D(){
 
  window.addEventListener('resize',()=>{
   if(!camera)return;
-
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
@@ -348,7 +349,6 @@ function addBuilding(type,x,z){
   new THREE.BoxGeometry(3,2.4,3),
   new THREE.MeshLambertMaterial({color})
  );
-
  base.position.y=1.2;
  group.add(base);
 
@@ -356,7 +356,6 @@ function addBuilding(type,x,z){
   new THREE.BoxGeometry(3.2,.25,3.2),
   new THREE.MeshLambertMaterial({color:0x303b4b})
  );
-
  roof.position.y=2.55;
  group.add(roof);
 
@@ -364,70 +363,75 @@ function addBuilding(type,x,z){
   new THREE.BoxGeometry(.65,1.2,.08),
   new THREE.MeshLambertMaterial({color:0x4a3022})
  );
-
  door.position.set(0,.6,1.54);
  group.add(door);
 
+ // 窗户
+ const windowMat=new THREE.MeshLambertMaterial({color:0xbdeaff});
+ for(const side of [-1,1]){
+  const win=new THREE.Mesh(
+   new THREE.BoxGeometry(.65,.55,.07),
+   windowMat
+  );
+  win.position.set(side*.85,1.55,1.54);
+  group.add(win);
+ }
+
  group.position.set(x,0,z);
  townGroup.add(group);
-
  buildings.push({type,x,z,group});
+}
+
+function getNextSlot(type){
+ const zone=zones[type];
+ if(!zone)return null;
+
+ const slots=[];
+ zone.z.forEach(z=>{
+  zone.x.forEach(x=>slots.push([x,z]));
+ });
+
+ const used=new Set(
+  buildings.filter(b=>b.type===type)
+  .map(b=>b.x+','+b.z)
+ );
+
+ return slots.find(p=>!used.has(p[0]+','+p[1]))||null;
 }
 
 function build(type){
  const price=prices[type];
-
  if(money<price){
   toast('金币不够！');
   return;
  }
 
- const slots=[
-  [-8,-8],[0,-8],[8,-8],
-  [-8,8],[0,8],[8,8],
-  [-13,0],[13,0],[-13,10],[13,10]
- ];
-
- const used=new Set(
-  buildings.map(b=>b.x+','+b.z)
- );
-
- const spot=slots.find(
-  p=>!used.has(p[0]+','+p[1])
- );
-
+ const spot=getNextSlot(type);
  if(!spot){
-  toast('小镇位置已满！');
+  toast('这个区域已经建满了！');
   return;
  }
 
  money-=price;
  income+=incomes[type];
-
  addBuilding(type,spot[0],spot[1]);
  updateHud();
- saveGame();
+ saveGame(false);
  toast('建设成功！');
 }
 
-function saveGame(){
+function saveGame(showMessage=true){
  const data={
   money,
-  income,
   items:buildings.map(({type,x,z})=>({type,x,z}))
  };
 
- localStorage.setItem(
-  'businessTown3D_save',
-  JSON.stringify(data)
- );
-
- toast('游戏已保存！');
+ localStorage.setItem('businessTown3D_save',JSON.stringify(data));
+ if(showMessage)toast('游戏已保存！');
 }
 
 function loadGame(){
  const raw=localStorage.getItem('businessTown3D_save');
-
  if(!raw){
   toast('没有找到存档，将开始新游戏。');
   return;
@@ -435,32 +439,33 @@ function loadGame(){
 
  try{
   const data=JSON.parse(raw);
-
   money=data.money??500;
   income=0;
 
   buildings.forEach(b=>townGroup.remove(b.group));
   buildings=[];
 
+  // 读取旧存档，按建筑种类重新安排位置
   (data.items||[]).forEach(b=>{
-   addBuilding(b.type,b.x,b.z);
+   if(!zones[b.type])return;
+   const spot=getNextSlot(b.type);
+   if(!spot)return;
+
+   addBuilding(b.type,spot[0],spot[1]);
    income+=incomes[b.type]||0;
   });
 
   updateHud();
-  toast('存档读取成功！');
-
+  toast('存档读取成功，建筑已重新排列！');
  }catch(e){
-  toast('存档读取失败，将开始新游戏。');
+  toast('存档读取失败！');
  }
 }
 
 function startGame(load){
  init3D();
-
  $('menu').style.display='none';
  $('game').style.display='block';
-
  running=true;
 
  if(load){
@@ -468,30 +473,22 @@ function startGame(load){
  }else{
   money=500;
   income=0;
-
   buildings.forEach(b=>townGroup.remove(b.group));
   buildings=[];
-
   updateHud();
+  saveGame(false);
  }
 }
 
-$('playBtn').addEventListener('click',()=>{
- startGame(false);
-});
-
-$('continueBtn').addEventListener('click',()=>{
- startGame(true);
-});
+$('playBtn').addEventListener('click',()=>startGame(false));
+$('continueBtn').addEventListener('click',()=>startGame(true));
 
 $('menuSettingsBtn').addEventListener('click',()=>{
  $('settings').style.display='flex';
 });
-
 $('gameSettingsBtn').addEventListener('click',()=>{
  $('settings').style.display='flex';
 });
-
 $('closeSettingsBtn').addEventListener('click',()=>{
  $('settings').style.display='none';
 });
@@ -513,7 +510,7 @@ $('qualitySelect').addEventListener('change',e=>{
  }
 });
 
-$('saveBtn').addEventListener('click',saveGame);
+$('saveBtn').addEventListener('click',()=>saveGame(true));
 
 $('menuBtn').addEventListener('click',()=>{
  $('game').style.display='none';
@@ -521,9 +518,7 @@ $('menuBtn').addEventListener('click',()=>{
 });
 
 document.querySelectorAll('[data-building]').forEach(btn=>{
- btn.addEventListener('click',()=>{
-  build(btn.dataset.building);
- });
+ btn.addEventListener('click',()=>build(btn.dataset.building));
 });
 
 setInterval(()=>{
